@@ -1,4 +1,153 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AUREUS DEEP — Operaciones Mineras y Bóveda USDT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background-color: #0b0d10; font-family: 'Inter', sans-serif; color: #f3f4f6;
+    }
+    #canvas-container, #fallback-2d-canvas {
+      position: fixed; inset: 0; width: 100vw; height: 100vh; touch-action: none;
+    }
+    #canvas-container { z-index: 1; }
+    #fallback-2d-canvas { z-index: 2; display: none; }
+    .font-mono-tech { font-family: 'JetBrains Mono', monospace; }
+    .hud-glass {
+      background: rgba(14, 18, 24, 0.85);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(245, 158, 11, 0.24);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    }
+    .hud-card {
+      background: rgba(24, 30, 40, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .hud-card:hover { border-color: rgba(245, 158, 11, 0.45); }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 20, 28, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(245, 158, 11, 0.45); border-radius: 9999px; }
+    @keyframes pulseGold {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .pulse-gold { animation: pulseGold 2.4s infinite; }
+    .slide-up-enter { animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <canvas id="fallback-2d-canvas"></canvas>
+
+  <!-- Indicador de estado de renderizado -->
+  <div class="fixed top-2.5 left-2.5 z-30 pointer-events-none flex items-center gap-2">
+    <div id="runtime-status-pill" class="hud-glass rounded-full px-3 py-1 text-[10px] font-mono-tech font-bold flex items-center gap-1.5 text-emerald-300 border-emerald-500/40">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="runtime-status-text">WebGL Activo</span>
+    </div>
+    <div class="hud-glass rounded-full px-3 py-1 text-[10px] font-mono-tech text-amber-200 hidden sm:flex items-center gap-1.5">
+      <i class="fa-solid fa-arrows-up-down-left-right text-amber-400"></i>
+      <span>Arrastra 360° · Pellizca/Rueda Zoom</span>
+    </div>
+  </div>
+
+  <!-- Banner de diagnóstico no bloqueante -->
+  <div id="error-banner" class="fixed top-12 left-1/2 -translate-x-1/2 z-50 hidden w-[94%] max-w-2xl">
+    <div class="hud-glass border-red-500/70 bg-red-950/90 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs text-red-100">
+      <div class="flex items-center gap-2 min-w-0">
+        <i class="fa-solid fa-circle-exclamation text-red-400 shrink-0"></i>
+        <span id="error-banner-text" class="truncate">Aviso de ejecución detectado.</span>
+      </div>
+      <button onclick="document.getElementById('error-banner').classList.add('hidden')" class="text-red-200 hover:text-white font-bold px-2">
+        Cerrar
+      </button>
+    </div>
+  </div>
+
+  <!-- HUD Superior -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 pt-9 sm:pt-10 pointer-events-none flex flex-col gap-2">
+    <div class="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2">
+      <div class="hud-glass rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-gray-950 font-black shadow-lg">
+          <i class="fa-solid fa-gem text-base"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-amber-400">Aureus Deep</span>
+            <span id="hud-status-badge" class="text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">OPERATIVO</span>
+          </div>
+          <p class="text-[11px] text-gray-300 font-mono-tech">
+            Pozo <span id="hud-active-level" class="text-white font-bold">Nv. 1</span> ·
+            Lingote <span id="hud-ingot-weight" class="text-amber-300 font-bold">2g</span> (<span id="hud-ingot-val">$0.02</span>)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pointer-events-auto ml-auto sm:ml-0">
+        <button onclick="openDrawer('market')" class="hud-glass rounded-2xl px-3 py-2 flex items-center gap-2.5 hover:border-amber-400/60 transition text-left">
+          <div class="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
+            <i class="fa-solid fa-coins"></i>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Oro en Báscula</div>
+            <div class="text-xs sm:text-sm font-mono-tech font-bold text-amber-300">
+              <span id="hud-gold-grams">0</span> g <span class="text-gray-400 font-normal">(≈ $<span id="hud-gold-usdt">0.00</span>)</span>
+            </div>
+          </div>
+        </button>
+
+        <button onclick="openDrawer('wallet')" class="hud-glass rounded-2xl px-3 py-2 flex items-center gap-2.5 hover:border-emerald-400/60 transition text-left">
+          <div class="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+            <i class="fa-solid fa-vault"></i>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider text-gray-400 font-semibold">Saldo USDT</div>
+            <div class="text-xs sm:text-sm font-mono-tech font-bold text-emerald-400">
+              $<span id="hud-usdt-balance">3.50</span> <span class="text-[10px] text-gray-400">USDT</span>
+            </div>
+          </div>
+        </button>
+      </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-2">
+      <div class="hud-glass rounded-2xl px-3.5 py-2 flex-1 min-w-[260px] max-w-xl pointer-events-auto">
+        <div class="flex items-center justify-between text-[11px] mb-1">
+          <span class="font-semibold text-gray-200 flex items-center gap-1.5">
+            <i class="fa-solid fa-gear fa-spin text-amber-400" id="winch-gear-icon"></i>
+            <span id="cycle-phase-label">Excavando veta en Nivel 1...</span>
+          </span>
+          <span class="font-mono-tech text-amber-300 font-bold" id="cycle-timer-label">00:00:00</span>
+        </div>
+        <div class="w-full h-2 bg-gray-800/90 rounded-full overflow-hidden border border-white/5">
+          <div id="cycle-progress-bar" class="h-full bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-400 transition-all duration-300" style="width: 15%"></div>
+        </div>
+        <div class="flex items-center justify-between mt-1.5 text-[10px] text-gray-400 font-mono-tech">
+          <span>Cubo: <strong id="hud-bucket-load" class="text-white">0g / 150g</strong></span>
+          <span>Mineros: <strong id="hud-miners-count" class="text-amber-300">1/6</strong></span>
+          <span>Pozo restante: <strong id="hud-parcel-stock" class="text-white">4/4</strong></span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 pointer-events-auto flex-wrap">
+        <button onclick="setCameraPreset('overview')" class="hud-glass px-2.5 py-2 rounded-xl text-xs font-semibold text-gray-200 hover:text-amber-300 transition">
+          <i class="fa-solid fa-video mr-1 text-amber-400"></i>General
+        </button>
+        <button onclick="setCameraPreset('surface')" class="hud-glass px-2.5 py-2 rounded-xl text-xs font-semibold text-gray-200 hover:text-amber-300 transition">
+          <i class="fa-solid fa-industry mr-1 text-amber-400"></i>Superficie
+        </button>
         <button onclick="setCameraPreset('shaft')" class="hud-glass px-2.5 py-2 rounded-xl text-xs font-semibold text-gray-200 hover:text-amber-300 transition">
           <i class="fa-solid fa-helmet-safety mr-1 text-amber-400"></i>Pozo
         </button>
@@ -11,12 +160,176 @@
         </button>
       </div>
     </div>
-<!-- ... existing code ... -->
+
+    <div id="advisor-banner" class="max-w-7xl mx-auto w-full pointer-events-auto hidden">
+      <div class="hud-glass border-amber-500/60 bg-amber-950/75 rounded-xl px-3.5 py-2 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs">
+          <i class="fa-solid fa-triangle-exclamation text-amber-400 text-sm"></i>
+          <span id="advisor-text" class="text-amber-100 font-medium">Diagnóstico operativo activo.</span>
+        </div>
+        <button onclick="openDrawer('equipment')" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-500 text-gray-950 hover:bg-amber-400 shrink-0">
+          Optimizar Equipo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notificaciones -->
+  <div id="toast-container" class="fixed bottom-24 right-3 left-3 sm:left-auto sm:w-96 z-40 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Dock inferior -->
+  <nav class="fixed bottom-3 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-3xl pointer-events-auto">
+    <div class="hud-glass rounded-2xl p-1.5 grid grid-cols-5 gap-1 sm:gap-2">
+      <button onclick="openDrawer('parcels')" class="nav-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 rounded-xl hover:bg-white/10 transition text-gray-200" data-tab="parcels">
+        <i class="fa-solid fa-layer-group text-amber-400 text-sm"></i>
+        <span class="text-[10px] sm:text-xs font-bold">Parcelas</span>
+      </button>
+      <button onclick="openDrawer('equipment')" class="nav-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 rounded-xl hover:bg-white/10 transition text-gray-200" data-tab="equipment">
+        <i class="fa-solid fa-wrench text-amber-400 text-sm"></i>
+        <span class="text-[10px] sm:text-xs font-bold">Maquinaria</span>
+      </button>
+      <button onclick="openDrawer('miners')" class="nav-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 rounded-xl hover:bg-white/10 transition text-gray-200" data-tab="miners">
+        <i class="fa-solid fa-users-gear text-amber-400 text-sm"></i>
+        <span class="text-[10px] sm:text-xs font-bold">Mineros</span>
+      </button>
+      <button onclick="openDrawer('market')" class="nav-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 rounded-xl hover:bg-white/10 transition text-gray-200" data-tab="market">
+        <i class="fa-solid fa-scale-balanced text-amber-400 text-sm"></i>
+        <span class="text-[10px] sm:text-xs font-bold">Fundición</span>
+      </button>
+      <button onclick="openDrawer('wallet')" class="nav-btn flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-2 px-1 rounded-xl hover:bg-white/10 transition text-gray-200" data-tab="wallet">
+        <i class="fa-solid fa-shield-halved text-emerald-400 text-sm"></i>
+        <span class="text-[10px] sm:text-xs font-bold">Bóveda USDT</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Panel operativo desplegable -->
+  <div id="operational-drawer" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/65 backdrop-blur-sm p-0 sm:p-4">
+    <div class="hud-glass w-full max-w-4xl max-h-[88vh] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden slide-up-enter border-amber-500/40">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-gray-950/60">
+        <div class="flex items-center gap-3">
+          <div id="drawer-icon" class="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 text-lg">
+            <i class="fa-solid fa-layer-group"></i>
+          </div>
+          <div>
+            <h2 id="drawer-title" class="text-base sm:text-lg font-extrabold text-white tracking-tight">Título de Módulo</h2>
+            <p id="drawer-subtitle" class="text-xs text-gray-400">Descripción operativa detallada</p>
+          </div>
+        </div>
+        <button onclick="closeDrawer()" class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/15 flex items-center justify-center text-gray-300 hover:text-white transition">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div id="drawer-body" class="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1"></div>
+    </div>
+  </div>
+
+  <script>
+    window.onerror = function (msg, src, line) {
+      const banner = document.getElementById("error-banner");
+      const text = document.getElementById("error-banner-text");
+      if (banner && text) {
+        text.textContent = `Diagnóstico (${line || 0}): ${msg}`;
+        banner.classList.remove("hidden");
+      }
+      return false;
+    };
+
+    // =========================================================================
+    // 1. ECONOMÍA ULTRA-BAJA, PESOS (100g = $1.00 USDT) Y EQUIPAMIENTO
+    // =========================================================================
+    const GRAMS_PER_USDT = 100;
+    const CONVERSION_FEE_RATE = 0.05;
+    const WITHDRAW_FEE_RATE = 0.03;
+    const MIN_WITHDRAW_USDT = 2.00;
+
+    const PARCEL_LEVELS = [
+      { level: 1,  name: "Veta Superficial",     cost: 0.05,  grams: 2,   maxIngots: 4,  baseHours: 4.5, rockColor: 0x5c4738 },
+      { level: 2,  name: "Estrato de Cuarzo",    cost: 0.15,  grams: 10,  maxIngots: 2,  baseHours: 4.8, rockColor: 0x4f433b },
+      { level: 3,  name: "Galería de Pizarra",   cost: 0.35,  grams: 40,  maxIngots: 1,  baseHours: 5.0, rockColor: 0x3e3b42 },
+      { level: 4,  name: "Falla de Pirita",      cost: 0.65,  grams: 65,  maxIngots: 1,  baseHours: 5.2, rockColor: 0x353740 },
+      { level: 5,  name: "Cámara de Basalto",    cost: 1.10,  grams: 90,  maxIngots: 1,  baseHours: 5.4, rockColor: 0x2c303a },
+      { level: 6,  name: "Núcleo de Granito",    cost: 1.80,  grams: 110, maxIngots: 2,  baseHours: 5.5, rockColor: 0x272933 },
+      { level: 7,  name: "Abismo Férrico",       cost: 2.80,  grams: 125, maxIngots: 2,  baseHours: 5.6, rockColor: 0x22232c },
+      { level: 8,  name: "Manto Magmático",      cost: 4.20,  grams: 145, maxIngots: 3,  baseHours: 5.8, rockColor: 0x261d24 },
+      { level: 9,  name: "Grieta Tectónica",     cost: 6.50,  grams: 170, maxIngots: 4,  baseHours: 5.9, rockColor: 0x1f1722 },
+      { level: 10, name: "Cámara Real Profunda", cost: 10.00, grams: 200, maxIngots: 5,  baseHours: 6.0, rockColor: 0x19121c }
+    ];
+
+    const EQUIPMENT_SPECS = {
+      pickaxe: {
+        key: "pickaxe", title: "Pico de Excavación", icon: "fa-hammer",
+        desc: "Velocidad de fractura y durabilidad en estratos profundos.",
+        tiers: [
+          { lv: 1, name: "Pico de Hierro Forjado", cost: 0.03, speedMult: 1.00, durabilityMax: 100, detail: "Cadencia base (1.00x) · Resistencia 100" },
+          { lv: 2, name: "Pico Templado al Carbón", cost: 0.07, speedMult: 1.12, durabilityMax: 125, detail: "+12% velocidad · Resistencia 125" },
+          { lv: 3, name: "Pico de Aleación Tungsteno", cost: 0.14, speedMult: 1.24, durabilityMax: 155, detail: "+24% velocidad · Resistencia 155" },
+          { lv: 4, name: "Pico Neumático Reforzado", cost: 0.25, speedMult: 1.38, durabilityMax: 190, detail: "+38% velocidad · Resistencia 190" },
+          { lv: 5, name: "Perforador de Carburo", cost: 0.45, speedMult: 1.52, durabilityMax: 240, detail: "+52% velocidad · Resistencia 240" }
+        ]
+      },
+      bucket: {
+        key: "bucket", title: "Cubo de Extracción", icon: "fa-bucket",
+        desc: "Carga máxima en gramos por viaje.",
+        tiers: [
+          { lv: 1, name: "Cubo de Roble Reforzado", cost: 0.02, capacityGrams: 150, speedMult: 1.00, durabilityMax: 100, detail: "Capacidad: 150g · Vaciado base" },
+          { lv: 2, name: "Cubo Galvanizado", cost: 0.06, capacityGrams: 260, speedMult: 1.06, durabilityMax: 125, detail: "Capacidad: 260g · +6% vaciado" },
+          { lv: 3, name: "Cubo de Acero", cost: 0.12, capacityGrams: 400, speedMult: 1.12, durabilityMax: 155, detail: "Capacidad: 400g · +12% vaciado" },
+          { lv: 4, name: "Tolva Pesada", cost: 0.22, capacityGrams: 600, speedMult: 1.18, durabilityMax: 190, detail: "Capacidad: 600g · +18% vaciado" },
+          { lv: 5, name: "Contenedor Titanio", cost: 0.38, capacityGrams: 900, speedMult: 1.25, durabilityMax: 240, detail: "Capacidad: 900g · +25% vaciado" }
+        ]
+      },
+      rope: {
+        key: "rope", title: "Cuerda de Tracción", icon: "fa-ring",
+        desc: "Soporta la tensión vertical del pozo.",
+        tiers: [
+          { lv: 1, name: "Cáñamo Trenzado", cost: 0.04, maxSafeLevel: 3, maxTensionGrams: 200, durabilityMax: 100, detail: "Niveles 1–3 · Tensión 200g" },
+          { lv: 2, name: "Alma de Acero", cost: 0.09, maxSafeLevel: 5, maxTensionGrams: 350, durabilityMax: 130, detail: "Niveles 1–5 · Tensión 350g" },
+          { lv: 3, name: "Cable Galvanizado", cost: 0.18, maxSafeLevel: 7, maxTensionGrams: 550, durabilityMax: 165, detail: "Niveles 1–7 · Tensión 550g" },
+          { lv: 4, name: "Guaya Alta Tensión", cost: 0.34, maxSafeLevel: 9, maxTensionGrams: 800, durabilityMax: 205, detail: "Niveles 1–9 · Tensión 800g" },
+          { lv: 5, name: "Cable Compuesto", cost: 0.60, maxSafeLevel: 10, maxTensionGrams: 1200, durabilityMax: 250, detail: "Niveles 1–10 · Tensión 1,200g" }
+        ]
+      },
+      winch: {
+        key: "winch", title: "Malacate Superior", icon: "fa-dharmachakra",
+        desc: "Enrolla la cuerda y sube el cubo.",
+        tiers: [
+          { lv: 1, name: "Torno de Madera", cost: 0.05, hoistSpeed: 1.00, pullPowerGrams: 180, durabilityMax: 100, detail: "Izaje 1.00x · Arrastre 180g" },
+          { lv: 2, name: "Cabrestante Recto", cost: 0.11, hoistSpeed: 1.18, pullPowerGrams: 320, durabilityMax: 130, detail: "Izaje 1.18x · Arrastre 320g" },
+          { lv: 3, name: "Winche Doble Polea", cost: 0.23, hoistSpeed: 1.36, pullPowerGrams: 520, durabilityMax: 165, detail: "Izaje 1.36x · Arrastre 520g" },
+          { lv: 4, name: "Malacate Hidráulico", cost: 0.42, hoistSpeed: 1.55, pullPowerGrams: 780, durabilityMax: 205, detail: "Izaje 1.55x · Arrastre 780g" },
+          { lv: 5, name: "Motorizado Alto Torque", cost: 0.75, hoistSpeed: 1.80, pullPowerGrams: 1150, durabilityMax: 260, detail: "Izaje 1.80x · Arrastre 1,150g" }
+        ]
+      }
+    };
+
+    const MINER_COSTS = [0.08, 0.18, 0.36, 0.70, 1.30, 2.40];
+    const MINER_SPEED_BONUS = [1.00, 1.25, 1.55, 1.90, 2.30, 2.80];
+
+    const PLATFORM_WALLETS = {
+      BEP20: "0x8F4c92E71B4a39D60e12A8C94b71F53D90e24B18",
+      TRC20: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE"
+    };
+
+    // =========================================================================
+    // 2. ESTADO GLOBAL
+    // =========================================================================
+    const DEFAULT_STATE = {
+      usdtBalance: 3.50,
+      goldGramsVault: 14,
+      activeLevel: 1,
+      minersHired: 2,
+      unlockedParcels: { 1: { remainingIngots: 4, totalExtracted: 0 } },
+      equipment: {
+        pickaxe: { level: 1, wear: 94 },
+        bucket:  { level: 1, wear: 96 },
+        rope:    { level: 1, wear: 95 },
+        winch:   { level: 1, wear: 97 }
+      },
       bucketCurrentGrams: 0,
       cycleProgress: 0.25,
       selectedNetwork: "BEP20",
-      lanternBoostActive: false,
-      optimalModeActive: false,
+      lanternBoostActive: true,
       deposits: [
         {
           id: "DEP-1041", network: "BEP20", amount: 5.00,
@@ -35,14 +348,14 @@
 
     function loadState() {
       try {
-        const saved = localStorage.getItem("aureus_deep_3d_state_v2");
+        const saved = localStorage.getItem("aureus_deep_3d_state_v3");
         if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
       } catch (e) {}
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
     function saveState() {
-      try { localStorage.setItem("aureus_deep_3d_state_v2", JSON.stringify(state)); } catch (e) {}
+      try { localStorage.setItem("aureus_deep_3d_state_v3", JSON.stringify(state)); } catch (e) {}
     }
 
     function getOperationalMetrics() {
@@ -59,7 +372,6 @@
         state.equipment.rope.wear, state.equipment.winch.wear
       );
       const wearPenalty = minWear <= 0 ? 0 : (minWear < 25 ? 0.65 : 1.0);
-      const lanternMult = state.lanternBoostActive ? 1.18 : 1.0;
 
       let bottleneckMsg = null;
       let overloadFactor = 1.0;
@@ -81,6 +393,7 @@
         bottleneckMsg = `Desgaste crítico (${Math.round(minWear)}%): rendimiento reducido.`;
       }
 
+      const lanternMult = state.lanternBoostActive ? 1.08 : 0.92;
       const baseSeconds = parcelSpec.baseHours * 3600;
       const combinedSpeed = pickSpec.speedMult * winchSpec.hoistSpeed * minerMult * overloadFactor * (wearPenalty || 1) * lanternMult;
       const effectiveSeconds = Math.max(120, baseSeconds / combinedSpeed);
@@ -92,104 +405,196 @@
     }
 
     function formatSeconds(sec) {
-// ... existing code ...
-    let ventFanBlades, cloudGroup, swingingLanterns = [], oreCarts = [];
+      const s = Math.max(0, Math.floor(sec));
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const rem = s % 60;
+      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+    }
+
+    function showToast(title, message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const colors = {
+        info: "border-amber-400/50 text-amber-300",
+        success: "border-emerald-400/60 text-emerald-300",
+        warning: "border-orange-400/60 text-orange-300"
+      };
+      const el = document.createElement("div");
+      el.className = `hud-glass rounded-2xl p-3 border ${colors[type] || colors.info} pointer-events-auto slide-up-enter`;
+      el.innerHTML = `<div class="text-xs font-bold text-white">${title}</div><div class="text-[11px] text-gray-300 mt-0.5">${message}</div>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 250); }, 3800);
+    }
+
+    // =========================================================================
+    // 3. MOTOR 3D (THREE.JS) CON ISLAS EN EL CIELO + RESPALDO 2D
+    // =========================================================================
+    let use2DFallback = false;
+    let scene, camera, renderer;
+    let winchDrum, winchGear1, winchGear2, pulleyWheel, bucketGroup, cableMesh, bucketGoldPile;
+    let ventFanBlades, cloudGroup, skyIslands = [], swingingLanterns = [], oreCarts = [], beaconRings = [];
     let minersGroup = [], surfaceGoldBars = [];
-    let floatingIslands = [], flutteringFlags = [], crystalMeshes = [];
     let sparksParticles, dustParticles, goldGlintParticles;
     let scaleScreenTex, vaultScreenTex;
 
     const camState = {
-      theta: 0.14, phi: 1.18, radius: 42,
+      theta: 0.14, phi: 1.18, radius: 44,
       target: new THREE.Vector3(0, -10.5, 0),
       desiredTarget: new THREE.Vector3(0, -10.5, 0),
-      desiredRadius: 42, desiredTheta: 0.14, desiredPhi: 1.18,
-      velTheta: 0, velPhi: 0,
+      desiredRadius: 44, desiredTheta: 0.14, desiredPhi: 1.18,
       isDragging: false, lastX: 0, lastY: 0, pinchDist: 0
     };
-// ... existing code ...
-        // Domo celeste degradado + sol con halo + islas flotantes de tierra
-        const skyCanvas = document.createElement("canvas");
-        skyCanvas.width = 32; skyCanvas.height = 256;
-        const sctx = skyCanvas.getContext("2d");
-        const grad = sctx.createLinearGradient(0, 0, 0, 256);
-        grad.addColorStop(0.0, "#0b1730");
-        grad.addColorStop(0.45, "#1f3a5f");
-        grad.addColorStop(0.78, "#5d4c66");
-        grad.addColorStop(1.0, "#d97706");
-        sctx.fillStyle = grad; sctx.fillRect(0, 0, 32, 256);
-        scene.add(new THREE.Mesh(new THREE.SphereGeometry(145, 28, 20), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(skyCanvas), side: THREE.BackSide })));
 
-        const sunMesh = new THREE.Mesh(new THREE.SphereGeometry(7.5, 18, 18), new THREE.MeshBasicMaterial({ color: 0xffdf7a }));
-        sunMesh.position.set(58, 42, -85);
-        scene.add(sunMesh);
-        const sunHalo = new THREE.Mesh(new THREE.SphereGeometry(12.5, 18, 18), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.22 }));
-        sunHalo.position.copy(sunMesh.position);
-        scene.add(sunHalo);
+    function setRuntimeStatus(isFallback) {
+      use2DFallback = isFallback;
+      const pill = document.getElementById("runtime-status-pill");
+      const text = document.getElementById("runtime-status-text");
+      const canvas2d = document.getElementById("fallback-2d-canvas");
+      if (isFallback) {
+        pill.className = "hud-glass rounded-full px-3 py-1 text-[10px] font-mono-tech font-bold flex items-center gap-1.5 text-amber-300 border-amber-500/50";
+        pill.querySelector("span").className = "w-2 h-2 rounded-full bg-amber-400";
+        text.textContent = "Modo Respaldo";
+        canvas2d.style.display = "block";
+      } else {
+        pill.className = "hud-glass rounded-full px-3 py-1 text-[10px] font-mono-tech font-bold flex items-center gap-1.5 text-emerald-300 border-emerald-500/40";
+        pill.querySelector("span").className = "w-2 h-2 rounded-full bg-emerald-400";
+        text.textContent = "WebGL Activo";
+        canvas2d.style.display = "none";
+      }
+    }
 
-        floatingIslands = [];
-        const islandConfigs = [
-          { x: -28, y: 24, z: -26, r: 6.2, grass: 0x2f855a, crystal: 0x38bdf8 },
-          { x: 26,  y: 28, z: -32, r: 7.4, grass: 0x4d7c0f, crystal: 0xfbbf24 },
-          { x: -38, y: 15, z: 12,  r: 4.8, grass: 0x0f766e, crystal: 0xc084fc },
-          { x: 34,  y: 19, z: 14,  r: 5.5, grass: 0xb45309, crystal: 0x34d399 }
-        ];
-        islandConfigs.forEach((cfg, idx) => {
-          const isl = new THREE.Group();
-          isl.position.set(cfg.x, cfg.y, cfg.z);
-          const dirtCone = new THREE.Mesh(new THREE.ConeGeometry(cfg.r, cfg.r * 1.65, 7), rockMat);
-          dirtCone.rotation.x = Math.PI; dirtCone.position.y = -cfg.r * 0.75;
-          isl.add(dirtCone);
-          const grassCap = new THREE.Mesh(new THREE.CylinderGeometry(cfg.r * 1.02, cfg.r * 0.94, 1.3, 8), new THREE.MeshStandardMaterial({ color: cfg.grass, roughness: 0.85 }));
-          grassCap.position.y = 0.2;
-          isl.add(grassCap);
-          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(1.4, 0), new THREE.MeshStandardMaterial({ color: cfg.crystal, emissive: cfg.crystal, emissiveIntensity: 0.45, roughness: 0.2 }));
-          gem.position.set(0, 1.6, 0);
-          isl.add(gem);
-          // Raíces colgantes y linterna celeste
-          for (let v = 0; v < 4; v++) {
-            const ang = (v / 4) * Math.PI * 2;
-            const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.03, 4.5 + v, 5), new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.9 }));
-            vine.position.set(Math.cos(ang) * cfg.r * 0.45, -cfg.r * 1.2, Math.sin(ang) * cfg.r * 0.45);
-            isl.add(vine);
-          }
-          const skyLamp = new THREE.PointLight(cfg.crystal, 1.8, 22);
-          skyLamp.position.set(0, 3.2, 0);
-          isl.add(skyLamp);
-          scene.add(isl);
-          floatingIslands.push({ group: isl, gem, baseY: cfg.y, phase: idx * 1.3 });
-        });
+    function createNoiseTexture(baseHex, variation, isRock = true) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 256; canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      const baseColor = new THREE.Color(baseHex);
+      ctx.fillStyle = `#${baseColor.getHexString()}`;
+      ctx.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 2400; i++) {
+        const x = Math.random() * 256, y = Math.random() * 256;
+        const size = isRock ? (1 + Math.random() * 5) : (1 + Math.random() * 2);
+        const c = baseColor.clone().offsetHSL(0, 0, (Math.random() - 0.5) * variation);
+        ctx.fillStyle = `#${c.getHexString()}`;
+        ctx.fillRect(x, y, size, isRock ? size : 18);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
 
+    function init3DScene() {
+      if (typeof THREE === "undefined") {
+        setRuntimeStatus(true);
+        return;
+      }
+      try {
+        const container = document.getElementById("canvas-container");
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111a2c);
+        scene.fog = new THREE.FogExp2(0x131d30, 0.0065);
+
+        camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 320);
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.24;
+        container.innerHTML = "";
+        container.appendChild(renderer.domElement);
+
+        scene.add(new THREE.AmbientLight(0x9fb4d4, 0.52));
+        scene.add(new THREE.HemisphereLight(0xdbeafe, 0x2b2118, 0.85));
+
+        const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.55);
+        sunLight.position.set(22, 34, 24);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.set(1024, 1024);
+        const d = 28;
+        sunLight.shadow.camera.left = -d; sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d; sunLight.shadow.camera.bottom = -d;
+        scene.add(sunLight);
+
+        const skyRimLight = new THREE.PointLight(0x38bdf8, 1.6, 85);
+        skyRimLight.position.set(-24, 26, -18);
+        scene.add(skyRimLight);
+
+        const rockTex = createNoiseTexture(0x4a3d33, 0.14, true);
+        const woodTex = createNoiseTexture(0x5c3c24, 0.10, false);
+        const steelTex = createNoiseTexture(0x3a424d, 0.08, false);
+
+        const rockMat = new THREE.MeshStandardMaterial({ map: rockTex, bumpMap: rockTex, bumpScale: 0.16, roughness: 0.9, metalness: 0.08 });
+        const woodMat = new THREE.MeshStandardMaterial({ map: woodTex, bumpMap: woodTex, bumpScale: 0.07, roughness: 0.84, metalness: 0.05 });
+        const darkSteelMat = new THREE.MeshStandardMaterial({ map: steelTex, color: 0x454f5c, roughness: 0.38, metalness: 0.86 });
+        const copperBrassMat = new THREE.MeshStandardMaterial({ color: 0xc97d38, roughness: 0.28, metalness: 0.9 });
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd447, emissive: 0x734d00, emissiveIntensity: 0.38, roughness: 0.18, metalness: 0.98 });
+        const turfMat = new THREE.MeshStandardMaterial({ color: 0x2f6b47, roughness: 0.88, flatShading: true });
+
+        // Domo celeste + nubes
+        scene.add(new THREE.Mesh(new THREE.SphereGeometry(150, 24, 16), new THREE.MeshBasicMaterial({ color: 0x182842, side: THREE.BackSide })));
         cloudGroup = new THREE.Group();
-        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.92, transparent: true, opacity: 0.42 });
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95, transparent: true, opacity: 0.45 });
         for (let c = 0; c < 14; c++) {
-          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 + (c % 3) * 1.3, 1), cloudMat);
-          puff.position.set(-54 + c * 9, 21 + (c % 4) * 3.2, -36 - (c % 4) * 7);
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2 + (c % 3) * 1.4, 1), cloudMat);
+          puff.position.set(-54 + c * 9.5, 22 + (c % 3) * 4, -36 - (c % 4) * 8);
           puff.scale.set(2.3, 0.55, 1.15);
           cloudGroup.add(puff);
         }
         scene.add(cloudGroup);
 
-        // Cordilleras multicapa y árboles otoñales/pinos
-        const mountainColors = [0x1e293b, 0x293548, 0x3b3347];
-        for (let m = 0; m < 16; m++) {
-          const angle = (m / 16) * Math.PI * 2;
-          const dist = 48 + (m % 3) * 10;
+        // Islas flotantes de tierra en el cielo
+        const islandConfigs = [
+          { x: -21, y: 19, z: -18, r: 4.4, h: 6.2, speed: 0.65, phase: 0.1 },
+          { x: 22,  y: 23, z: -22, r: 5.2, h: 7.5, speed: 0.52, phase: 1.7 },
+          { x: -12, y: 29, z: -34, r: 3.3, h: 4.8, speed: 0.78, phase: 3.1 },
+          { x: 15,  y: 16, z: -11, r: 2.7, h: 3.9, speed: 0.85, phase: 4.4 },
+          { x: -28, y: 13, z: -6,  r: 3.1, h: 4.4, speed: 0.60, phase: 5.2 }
+        ];
+        islandConfigs.forEach((cfg, idx) => {
+          const isl = new THREE.Group();
+          isl.position.set(cfg.x, cfg.y, cfg.z);
+          const dirtCone = new THREE.Mesh(new THREE.ConeGeometry(cfg.r, cfg.h, 7), rockMat);
+          dirtCone.rotation.x = Math.PI;
+          dirtCone.position.y = -cfg.h * 0.5;
+          isl.add(dirtCone);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(cfg.r * 0.98, cfg.r * 1.04, 0.7, 7), turfMat);
+          cap.position.y = 0.25;
+          isl.add(cap);
+          for (let t = 0; t < 2; t++) {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.2, 6), woodMat);
+            trunk.position.set((t === 0 ? -1 : 1) * cfg.r * 0.35, 1.0, 0);
+            isl.add(trunk);
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.2, 6), new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0x1f5c3a : 0x3b7a57, flatShading: true }));
+            crown.position.set((t === 0 ? -1 : 1) * cfg.r * 0.35, 2.2, 0);
+            isl.add(crown);
+          }
+          const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), goldMat);
+          crystal.position.set(0, -cfg.h - 0.8, 0);
+          isl.add(crystal);
+          scene.add(isl);
+          skyIslands.push({ group: isl, baseY: cfg.y, speed: cfg.speed, phase: cfg.phase, crystal });
+        });
+
+        // Cordilleras y pinos distantes
+        const mountainMat = new THREE.MeshStandardMaterial({ color: 0x1e2633, roughness: 0.96, flatShading: true });
+        for (let m = 0; m < 14; m++) {
+          const angle = (m / 14) * Math.PI * 2;
+          const dist = 52 + (m % 3) * 10;
           const peakH = 14 + (m % 4) * 7;
-          const peak = new THREE.Mesh(new THREE.ConeGeometry(12 + (m % 3) * 5, peakH, 6), new THREE.MeshStandardMaterial({ color: mountainColors[m % 3], roughness: 0.95, flatShading: true }));
+          const peak = new THREE.Mesh(new THREE.ConeGeometry(12 + (m % 3) * 5, peakH, 6), mountainMat);
           peak.position.set(Math.cos(angle) * dist, peakH * 0.42 - 8, Math.sin(angle) * dist);
           scene.add(peak);
         }
         const pineTrunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3121, roughness: 0.9 });
-        const foliageColors = [0x1e3f2b, 0x2f6f4e, 0xb45309, 0xd97706];
-        for (let t = 0; t < 28; t++) {
+        const pineLeafMat = new THREE.MeshStandardMaterial({ color: 0x1e3f2b, roughness: 0.88, flatShading: true });
+        for (let t = 0; t < 24; t++) {
           const tree = new THREE.Group();
           const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.6, 6), pineTrunkMat);
           trunk.position.y = 0.8;
           tree.add(trunk);
-          const leafMat = new THREE.MeshStandardMaterial({ color: foliageColors[t % foliageColors.length], roughness: 0.86, flatShading: true });
           for (let tier = 0; tier < 3; tier++) {
-            const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 - tier * 0.35, 2.2, 6), leafMat);
+            const cone = new THREE.Mesh(new THREE.ConeGeometry(1.5 - tier * 0.35, 2.2, 6), pineLeafMat);
             cone.position.y = 2.1 + tier * 1.25;
             tree.add(cone);
           }
@@ -197,86 +602,308 @@
           scene.add(tree);
         }
 
-        // Banderines industriales ondeantes + barriles y cristales
-        flutteringFlags = [];
-        [[-5.8, 5.6, -1.5, 0xf59e0b], [5.8, 5.8, -1.5, 0x10b981]].forEach(([fx, fy, fz, col], idx) => {
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 4.2, 8), darkSteelMat);
-          pole.position.set(fx, fy, fz); scene.add(pole);
-          const flag = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.7, 0.06), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6, side: THREE.DoubleSide }));
-          flag.position.set(fx + 0.85, fy + 1.5, fz); scene.add(flag);
-          flutteringFlags.push({ mesh: flag, baseX: fx + 0.85, phase: idx * 2.1 });
+        // Superficie en corte
+        const leftGround = new THREE.Mesh(new THREE.BoxGeometry(13, 2.2, 12), rockMat);
+        leftGround.position.set(-8.6, 1.1, -1); leftGround.receiveShadow = true; leftGround.castShadow = true;
+        scene.add(leftGround);
+
+        const rightGround = new THREE.Mesh(new THREE.BoxGeometry(13, 2.2, 12), rockMat);
+        rightGround.position.set(8.6, 1.1, -1); rightGround.receiveShadow = true; rightGround.castShadow = true;
+        scene.add(rightGround);
+
+        const cliffBack = new THREE.Mesh(new THREE.BoxGeometry(34, 12, 4), rockMat);
+        cliffBack.position.set(0, 6.5, -7.4); cliffBack.receiveShadow = true;
+        scene.add(cliffBack);
+
+        // Cobertizo izquierdo + faro de señalización
+        const shedGroup = new THREE.Group();
+        shedGroup.position.set(-9.5, 2.2, -2.5);
+        [[-2.4, -1.8], [2.4, -1.8], [-2.4, 1.8], [2.4, 1.8]].forEach(([px, pz]) => {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.4, 0.26), woodMat);
+          p.position.set(px, 1.7, pz); p.castShadow = true; shedGroup.add(p);
         });
-        crystalMeshes = [];
-        for (let cr = 0; cr < 6; cr++) {
-          const cMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshStandardMaterial({ color: cr % 2 === 0 ? 0x38bdf8 : 0xf472b6, emissive: cr % 2 === 0 ? 0x0284c7 : 0xdb2777, emissiveIntensity: 0.45 }));
-          cMesh.position.set((cr % 2 === 0 ? -1 : 1) * (12.5 + (cr % 3) * 1.4), 2.5, 1.5 - cr * 1.4);
-          scene.add(cMesh);
-          crystalMeshes.push(cMesh);
+        const shedRoof = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.25, 4.4), woodMat);
+        shedRoof.position.set(0, 3.45, 0); shedRoof.rotation.z = 0.08; shedRoof.castShadow = true;
+        shedGroup.add(shedRoof);
+        scene.add(shedGroup);
+
+        const beaconMast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 6.5, 8), darkSteelMat);
+        beaconMast.position.set(-12.2, 5.4, -2.5);
+        scene.add(beaconMast);
+        const beaconBulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        beaconBulb.position.set(-12.2, 8.8, -2.5);
+        scene.add(beaconBulb);
+        for (let r = 0; r < 2; r++) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75 + r * 0.45, 0.04, 8, 24), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 }));
+          ring.position.set(-12.2, 8.8, -2.5);
+          scene.add(ring);
+          beaconRings.push({ mesh: ring, phase: r * Math.PI });
         }
-// ... existing code ...
-        // 6 Mineros articulados mejorados (piernas, botas, chalecos, visores y conos de luz)
+
+        // Turbina de ventilación giratoria
+        const fanGroup = new THREE.Group();
+        fanGroup.position.set(-14.2, 2.2, 2.2);
+        const fanStand = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 1.4), darkSteelMat);
+        fanStand.position.y = 1.4; fanGroup.add(fanStand);
+        const fanRing = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.14, 10, 24), copperBrassMat);
+        fanRing.position.set(0.4, 2.7, 0); fanRing.rotation.y = Math.PI / 2; fanGroup.add(fanRing);
+        ventFanBlades = new THREE.Group();
+        ventFanBlades.position.set(0.4, 2.7, 0);
+        for (let b = 0; b < 6; b++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.2, 0.36), darkSteelMat);
+          const ang = (b / 6) * Math.PI * 2;
+          blade.rotation.x = ang;
+          blade.position.set(0, Math.sin(ang) * 0.55, Math.cos(ang) * 0.55);
+          ventFanBlades.add(blade);
+        }
+        fanGroup.add(ventFanBlades);
+        scene.add(fanGroup);
+
+        // Vagonetas sobre rieles
+        [-1, 1].forEach(rz => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(24, 0.12, 0.16), darkSteelMat);
+          rail.position.set(0, 2.26, 3.8 + rz * 0.45);
+          scene.add(rail);
+        });
+        for (let c = 0; c < 2; c++) {
+          const cart = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.85, 1.15), woodMat);
+          body.position.y = 0.72; cart.add(body);
+          const ore = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 0), goldMat);
+          ore.position.set(0, 1.15, 0); cart.add(ore);
+          cart.position.set(-7 + c * 11, 2.3, 3.8);
+          scene.add(cart);
+          oreCarts.push({ group: cart, baseX: cart.position.x, phase: c * Math.PI });
+        }
+
+        // Malacate de acero con engranajes y polea auxiliar
+        const winchAssembly = new THREE.Group();
+        winchAssembly.position.set(-2.3, 2.2, 0.2);
+        const winchBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 2.2), darkSteelMat);
+        winchBase.position.y = 0.175; winchBase.castShadow = true; winchAssembly.add(winchBase);
+
+        winchDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.8, 18), copperBrassMat);
+        winchDrum.rotation.x = Math.PI / 2; winchDrum.position.set(0, 1.35, 0); winchDrum.castShadow = true;
+        winchAssembly.add(winchDrum);
+
+        winchGear1 = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.16, 14), darkSteelMat);
+        winchGear1.rotation.x = Math.PI / 2; winchGear1.position.set(-0.4, 1.35, 1.15);
+        winchAssembly.add(winchGear1);
+
+        winchGear2 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 10), copperBrassMat);
+        winchGear2.rotation.x = Math.PI / 2; winchGear2.position.set(0.55, 0.95, 1.15);
+        winchAssembly.add(winchGear2);
+
+        const boomArm = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 0.24), darkSteelMat);
+        boomArm.position.set(1.1, 2.25, 0); boomArm.rotation.z = 0.28; boomArm.castShadow = true;
+        winchAssembly.add(boomArm);
+
+        pulleyWheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.075, 10, 22), copperBrassMat);
+        pulleyWheel.position.set(2.3, 2.55, 0);
+        winchAssembly.add(pulleyWheel);
+        scene.add(winchAssembly);
+
+        // Estación de refinación, báscula 3D, lingotes apilados y bóveda USDT
+        const stationGroup = new THREE.Group();
+        stationGroup.position.set(6.8, 2.2, -1.2);
+        [[-2.6, -1.6], [3.2, -1.6], [-2.6, 1.6], [3.2, 1.6]].forEach(([px, pz]) => {
+          const p = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.6, 0.26), woodMat);
+          p.position.set(px, 1.8, pz); p.castShadow = true; stationGroup.add(p);
+        });
+        const stRoof = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.24, 4.0), woodMat);
+        stRoof.position.set(0.3, 3.65, 0); stRoof.castShadow = true; stationGroup.add(stRoof);
+
+        const scaleBase = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.35, 1.5), darkSteelMat);
+        scaleBase.position.set(-1.3, 0.18, 0.5); stationGroup.add(scaleBase);
+
+        const scaleCanvas = document.createElement("canvas");
+        scaleCanvas.width = 256; scaleCanvas.height = 128;
+        scaleScreenTex = new THREE.CanvasTexture(scaleCanvas);
+        const scaleScreen = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 0.12), new THREE.MeshBasicMaterial({ map: scaleScreenTex }));
+        scaleScreen.position.set(-1.3, 1.65, 0.1); stationGroup.add(scaleScreen);
+
+        const tableTop = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 1.4), woodMat);
+        tableTop.position.set(0.9, 0.95, 0.5); stationGroup.add(tableTop);
+
+        surfaceGoldBars = [];
+        for (let i = 0; i < 8; i++) {
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.22), goldMat);
+          const row = Math.floor(i / 4);
+          const col = i % 4;
+          bar.position.set(0.15 + col * 0.52, 1.13 + row * 0.2, 0.35 + row * 0.28);
+          bar.castShadow = true;
+          stationGroup.add(bar);
+          surfaceGoldBars.push(bar);
+        }
+
+        const vaultBody = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 1.5), darkSteelMat);
+        vaultBody.position.set(2.55, 1.3, -0.2); vaultBody.castShadow = true; stationGroup.add(vaultBody);
+
+        const vaultCanvas = document.createElement("canvas");
+        vaultCanvas.width = 256; vaultCanvas.height = 128;
+        vaultScreenTex = new THREE.CanvasTexture(vaultCanvas);
+        const vaultScreen = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.62, 0.1), new THREE.MeshBasicMaterial({ map: vaultScreenTex }));
+        vaultScreen.position.set(2.55, 2.05, 0.56); stationGroup.add(vaultScreen);
+        scene.add(stationGroup);
+
+        // Pozo vertical de 10 niveles
+        const shaftWallBack = new THREE.Mesh(new THREE.BoxGeometry(18, 34, 2.2), rockMat);
+        shaftWallBack.position.set(0, -15, -3.4); shaftWallBack.receiveShadow = true; scene.add(shaftWallBack);
+
+        const leftShaftRock = new THREE.Mesh(new THREE.BoxGeometry(6.5, 34, 6.5), rockMat);
+        leftShaftRock.position.set(-6.2, -15, -0.8); scene.add(leftShaftRock);
+
+        const rightShaftRock = new THREE.Mesh(new THREE.BoxGeometry(6.5, 34, 6.5), rockMat);
+        rightShaftRock.position.set(6.2, -15, -0.8); scene.add(rightShaftRock);
+
+        PARCEL_LEVELS.forEach((lvl, idx) => {
+          const yPos = -2.2 - idx * 2.9;
+          const levelGroup = new THREE.Group();
+          levelGroup.position.set(0, yPos, 0);
+
+          const galleryFloor = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.35, 4.2), new THREE.MeshStandardMaterial({ color: lvl.rockColor, roughness: 0.9 }));
+          galleryFloor.position.set(0, -1.25, -0.6); galleryFloor.receiveShadow = true; levelGroup.add(galleryFloor);
+
+          [-2.4, 2.4].forEach(bx => {
+            const beam = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.8, 0.26), woodMat);
+            beam.position.set(bx, 0.1, 1.1); levelGroup.add(beam);
+          });
+
+          for (let st = 0; st < 4; st++) {
+            const rung = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 8), woodMat);
+            rung.rotation.z = Math.PI / 2; rung.position.set(1.45, -0.9 + st * 0.65, 1.15); levelGroup.add(rung);
+          }
+
+          for (let v = 0; v < 3; v++) {
+            const vein = new THREE.Mesh(new THREE.DodecahedronGeometry(0.26 + lvl.level * 0.02, 0), goldMat);
+            vein.position.set(v % 2 === 0 ? -2.75 : 2.75, -0.3 + (v % 3) * 0.45, -0.3);
+            levelGroup.add(vein);
+          }
+
+          if (idx % 2 === 0) {
+            const lanternPivot = new THREE.Group();
+            lanternPivot.position.set(0, 1.25, 0.65);
+            const lampLight = new THREE.PointLight(0xffaa33, 1.5, 9.5);
+            lampLight.position.set(0, -0.45, 0); lanternPivot.add(lampLight);
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffe082 }));
+            bulb.position.set(0, -0.45, 0); lanternPivot.add(bulb);
+            levelGroup.add(lanternPivot);
+            swingingLanterns.push({ pivot: lanternPivot, light: lampLight, phase: idx * 0.9 });
+          }
+
+          scene.add(levelGroup);
+        });
+
+        // Cable y cubo
+        cableMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1, 8), darkSteelMat);
+        scene.add(cableMesh);
+
+        bucketGroup = new THREE.Group();
+        const bucketBody = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.44, 0.85, 14), darkSteelMat);
+        bucketBody.castShadow = true; bucketGroup.add(bucketBody);
+        bucketGoldPile = new THREE.Mesh(new THREE.DodecahedronGeometry(0.42, 1), goldMat);
+        bucketGoldPile.position.y = 0.28; bucketGoldPile.scale.set(1.1, 0.55, 1.1); bucketGroup.add(bucketGoldPile);
+        scene.add(bucketGroup);
+
+        // 6 Mineros articulados con piernas y casco iluminado
         const minerPositions = [
           { x: -1.75, z: -0.2, rotY: 1.35 }, { x: 1.75, z: -0.1, rotY: -1.35 },
           { x: -1.15, z: 0.45, rotY: 0.65 }, { x: 1.15, z: 0.45, rotY: -0.65 },
           { x: -1.85, z: -0.95, rotY: 1.5 }, { x: 1.85, z: -0.95, rotY: -1.5 }
         ];
-        const shirtColors = [0x2563eb, 0xd97706, 0x059669, 0xdb2777, 0x7c3aed, 0xea580c];
-        const bootMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.85 });
+        const shirtColors = [0x3b6e8c, 0x8c5a3b, 0x4b7355, 0x7a4b6a, 0x5c6672, 0x8a6d3b];
         minerPositions.forEach((mp, idx) => {
           const miner = new THREE.Group();
           miner.position.set(mp.x, 0, mp.z); miner.rotation.y = mp.rotY;
 
-          const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.18), bootMat);
-          legL.position.set(-0.13, 0.26, 0); miner.add(legL);
-          const legR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.18), bootMat);
-          legR.position.set(0.13, 0.26, 0); miner.add(legR);
+          const legL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.18), darkSteelMat);
+          legL.position.set(-0.12, 0.26, 0); miner.add(legL);
+          const legR = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 0.18), darkSteelMat);
+          legR.position.set(0.12, 0.26, 0); miner.add(legR);
 
-          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.60, 0.28), new THREE.MeshStandardMaterial({ color: shirtColors[idx], roughness: 0.72 }));
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.26), new THREE.MeshStandardMaterial({ color: shirtColors[idx], roughness: 0.8 }));
           torso.position.set(0, 0.82, 0); miner.add(torso);
 
-          const vest = new THREE.Mesh(new THREE.BoxGeometry(0.53, 0.34, 0.31), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x713f12, emissiveIntensity: 0.25, roughness: 0.4 }));
-          vest.position.set(0, 0.90, 0); miner.add(vest);
+          const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.3, metalness: 0.4 }));
+          helmet.position.set(0, 1.29, 0); miner.add(helmet);
 
-          const head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 }));
-          head.position.set(0, 1.24, 0.02); miner.add(head);
-
-          const visor = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5, roughness: 0.15 }));
-          visor.position.set(0, 1.24, 0.15); miner.add(visor);
-
-          const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), new THREE.MeshStandardMaterial({ color: shirtColors[idx], roughness: 0.3, metalness: 0.45 }));
-          helmet.position.set(0, 1.32, 0); miner.add(helmet);
-
-          const lampCone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.4, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
-          lampCone.rotation.x = Math.PI / 2.2;
-          lampCone.position.set(0, 1.15, 0.85);
-          miner.add(lampCone);
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.08), new THREE.MeshBasicMaterial({ color: 0xfff3b0 }));
+          lamp.position.set(0, 1.31, 0.19); miner.add(lamp);
 
           const armPivot = new THREE.Group();
-          armPivot.position.set(0.30, 1.02, 0);
-          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.88, 8), woodMat);
+          armPivot.position.set(0.28, 1.02, 0);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.85, 8), woodMat);
           handle.position.set(0, -0.32, 0.38); handle.rotation.x = Math.PI / 2.4; armPivot.add(handle);
-          const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.065, 0.08), copperBrassMat);
-          pickHead.position.set(0, -0.45, 0.74); armPivot.add(pickHead);
+          const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.07), darkSteelMat);
+          pickHead.position.set(0, -0.45, 0.72); armPivot.add(pickHead);
           miner.add(armPivot);
           scene.add(miner);
-          minersGroup.push({ root: miner, armPivot, legL, legR, lampCone, phaseOffset: idx * 1.15 });
+          minersGroup.push({ root: miner, armPivot, legL, legR, phaseOffset: idx * 1.15 });
         });
-// ... existing code ...
+
+        const makePoints = (count, color, size, spreadY) => {
+          const geo = new THREE.BufferGeometry();
+          const pos = new Float32Array(count * 3);
+          for (let i = 0; i < count; i++) {
+            pos[i * 3] = (Math.random() - 0.5) * 18;
+            pos[i * 3 + 1] = -26 + Math.random() * spreadY;
+            pos[i * 3 + 2] = (Math.random() - 0.5) * 10;
+          }
+          geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+          const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size, transparent: true, opacity: 0.85 }));
+          scene.add(pts);
+          return pts;
+        };
+        sparksParticles = makePoints(45, 0xffd700, 0.17, 32);
+        dustParticles = makePoints(90, 0xd6c7b2, 0.09, 33);
+        goldGlintParticles = makePoints(40, 0xffdf5e, 0.18, 34);
+
+        setupCameraControls(renderer.domElement);
+        updateDiegeticDisplays();
+        setRuntimeStatus(false);
+        window.addEventListener("resize", onWindowResize);
+      } catch (err) {
+        console.error("Fallo WebGL:", err);
+        setRuntimeStatus(true);
+        window.addEventListener("resize", onWindowResize);
+      }
+    }
+
+    function updateDiegeticDisplays() {
+      if (scaleScreenTex && scaleScreenTex.image) {
+        const ctx = scaleScreenTex.image.getContext("2d");
+        ctx.fillStyle = "#08120e"; ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 248, 120);
+        ctx.fillStyle = "#9ca3af"; ctx.font = "bold 18px monospace"; ctx.fillText("BASCULA PRECISION", 18, 32);
+        ctx.fillStyle = "#fbbf24"; ctx.font = "bold 34px monospace"; ctx.fillText(`${state.goldGramsVault.toFixed(0)} g`, 18, 76);
+        ctx.fillStyle = "#34d399"; ctx.font = "bold 22px monospace"; ctx.fillText(`= $${(state.goldGramsVault / GRAMS_PER_USDT).toFixed(2)} USDT`, 18, 110);
+        scaleScreenTex.needsUpdate = true;
+      }
+      if (vaultScreenTex && vaultScreenTex.image) {
+        const ctx = vaultScreenTex.image.getContext("2d");
+        ctx.fillStyle = "#071318"; ctx.fillRect(0, 0, 256, 128);
+        ctx.strokeStyle = "#10b981"; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 248, 120);
+        ctx.fillStyle = "#6ee7b7"; ctx.font = "bold 18px monospace"; ctx.fillText(`BOVEDA ${state.selectedNetwork}`, 18, 34);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 34px monospace"; ctx.fillText(`$${state.usdtBalance.toFixed(2)}`, 18, 82);
+        ctx.fillStyle = "#10b981"; ctx.font = "bold 18px monospace"; ctx.fillText("HASH MANUAL OK", 18, 112);
+        vaultScreenTex.needsUpdate = true;
+      }
+      const visibleBars = Math.min(surfaceGoldBars.length, Math.ceil(state.goldGramsVault / 15));
+      surfaceGoldBars.forEach((bar, i) => { bar.visible = i < visibleBars; });
+    }
+
     function setupCameraControls(domElement) {
       domElement.addEventListener("mousedown", e => { camState.isDragging = true; camState.lastX = e.clientX; camState.lastY = e.clientY; });
       window.addEventListener("mouseup", () => { camState.isDragging = false; });
       window.addEventListener("mousemove", e => {
         if (!camState.isDragging) return;
-        const dx = (e.clientX - camState.lastX) * 0.0075;
-        const dy = (e.clientY - camState.lastY) * 0.006;
-        camState.desiredTheta -= dx;
-        camState.desiredPhi = Math.max(0.28, Math.min(1.62, camState.desiredPhi - dy));
-        camState.velTheta = -dx * 0.55; camState.velPhi = -dy * 0.45;
+        camState.desiredTheta -= (e.clientX - camState.lastX) * 0.007;
+        camState.desiredPhi = Math.max(0.28, Math.min(1.62, camState.desiredPhi - (e.clientY - camState.lastY) * 0.006));
         camState.lastX = e.clientX; camState.lastY = e.clientY;
       });
       domElement.addEventListener("wheel", e => {
         e.preventDefault();
-        camState.desiredRadius = Math.max(8, Math.min(68, camState.desiredRadius + e.deltaY * 0.018));
+        camState.desiredRadius = Math.max(8, Math.min(72, camState.desiredRadius + e.deltaY * 0.018));
       }, { passive: false });
       domElement.addEventListener("touchstart", e => {
         if (e.touches.length === 1) { camState.isDragging = true; camState.lastX = e.touches[0].clientX; camState.lastY = e.touches[0].clientY; }
@@ -284,15 +911,12 @@
       }, { passive: true });
       domElement.addEventListener("touchmove", e => {
         if (e.touches.length === 1 && camState.isDragging) {
-          const dx = (e.touches[0].clientX - camState.lastX) * 0.0085;
-          const dy = (e.touches[0].clientY - camState.lastY) * 0.007;
-          camState.desiredTheta -= dx;
-          camState.desiredPhi = Math.max(0.28, Math.min(1.62, camState.desiredPhi - dy));
-          camState.velTheta = -dx * 0.6; camState.velPhi = -dy * 0.5;
+          camState.desiredTheta -= (e.touches[0].clientX - camState.lastX) * 0.008;
+          camState.desiredPhi = Math.max(0.28, Math.min(1.62, camState.desiredPhi - (e.touches[0].clientY - camState.lastY) * 0.0065));
           camState.lastX = e.touches[0].clientX; camState.lastY = e.touches[0].clientY;
         } else if (e.touches.length === 2) {
           const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-          camState.desiredRadius = Math.max(8, Math.min(68, camState.desiredRadius + (camState.pinchDist - dist) * 0.045));
+          camState.desiredRadius = Math.max(8, Math.min(72, camState.desiredRadius + (camState.pinchDist - dist) * 0.045));
           camState.pinchDist = dist;
         }
       }, { passive: true });
@@ -301,80 +925,411 @@
 
     function setCameraPreset(preset) {
       const levelY = -2.2 - (state.activeLevel - 1) * 2.9;
-      if (preset === "overview") { camState.desiredTarget.set(0, -10.5, 0); camState.desiredRadius = 42; camState.desiredTheta = 0.14; camState.desiredPhi = 1.18; }
+      if (preset === "overview") { camState.desiredTarget.set(0, -10.5, 0); camState.desiredRadius = 44; camState.desiredTheta = 0.14; camState.desiredPhi = 1.18; }
       else if (preset === "surface") { camState.desiredTarget.set(1.8, 3.2, -0.5); camState.desiredRadius = 18; camState.desiredTheta = 0.24; camState.desiredPhi = 1.24; }
       else if (preset === "shaft") { camState.desiredTarget.set(0, levelY, 0); camState.desiredRadius = 13; camState.desiredTheta = 0.05; camState.desiredPhi = 1.32; }
-      else if (preset === "sky") { camState.desiredTarget.set(0, 18, -14); camState.desiredRadius = 56; camState.desiredTheta = 0.45; camState.desiredPhi = 0.85; }
+      else if (preset === "sky") { camState.desiredTarget.set(0, 17, -18); camState.desiredRadius = 48; camState.desiredTheta = 0.35; camState.desiredPhi = 1.05; }
     }
-// ... existing code ...
+
+    function toggleBoostTurn() {
+      boostMultiplier = boostMultiplier === 1 ? 65 : 1;
+      const btn = document.getElementById("btn-boost-turn");
+      document.getElementById("boost-label").textContent = boostMultiplier > 1 ? "Turno x65" : "Turno x1";
+      btn.classList.toggle("bg-amber-500/30", boostMultiplier > 1);
+      btn.classList.toggle("pulse-gold", boostMultiplier > 1);
+      showToast(boostMultiplier > 1 ? "Turno Acelerado" : "Turno Normal", boostMultiplier > 1 ? "Ciclo acelerado x65." : "Velocidad estándar.", "info");
+    }
+
+    function onWindowResize() {
+      const c2d = document.getElementById("fallback-2d-canvas");
+      c2d.width = window.innerWidth; c2d.height = window.innerHeight;
+      if (camera && renderer) {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+    }
+
+    function draw2DFallback(now, metrics) {
+      const canvas = document.getElementById("fallback-2d-canvas");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = "#0e1522"; ctx.fillRect(0, 0, w, h);
+
+      // Islas en el cielo
+      for (let i = 0; i < 3; i++) {
+        const ix = w * (0.18 + i * 0.32) + Math.sin(now * 0.0006 + i) * 14;
+        const iy = h * (0.11 + (i % 2) * 0.04);
+        ctx.fillStyle = "#2f6b47"; ctx.fillRect(ix - 28, iy, 56, 8);
+        ctx.fillStyle = "#4a3d33";
+        ctx.beginPath(); ctx.moveTo(ix - 26, iy + 8); ctx.lineTo(ix + 26, iy + 8); ctx.lineTo(ix, iy + 32); ctx.closePath(); ctx.fill();
+      }
+
+      const surfY = h * 0.27;
+      ctx.fillStyle = "#3a2d24"; ctx.fillRect(0, surfY, w, h - surfY);
+      ctx.fillStyle = "#c97d38"; ctx.fillRect(w * 0.44, surfY - 42, w * 0.12, 42);
+
+      const shaftX = w * 0.36, shaftW = w * 0.28, shaftH = h * 0.58;
+      ctx.fillStyle = "#181311"; ctx.fillRect(shaftX, surfY, shaftW, shaftH);
+
+      for (let i = 0; i < 10; i++) {
+        const ly = surfY + (i / 10) * shaftH;
+        ctx.strokeStyle = i + 1 === state.activeLevel ? "#fbbf24" : "#4b5563";
+        ctx.lineWidth = i + 1 === state.activeLevel ? 3 : 1;
+        ctx.beginPath(); ctx.moveTo(shaftX, ly); ctx.lineTo(shaftX + shaftW, ly); ctx.stroke();
+      }
+
+      const bucketY = surfY + 30 + (1 - state.cycleProgress) * (shaftH - 60);
+      ctx.strokeStyle = "#9ca3af"; ctx.beginPath(); ctx.moveTo(w * 0.5, surfY - 20); ctx.lineTo(w * 0.5, bucketY); ctx.stroke();
+      ctx.fillStyle = "#fbbf24"; ctx.fillRect(w * 0.5 - 18, bucketY, 36, 26);
+
+      for (let m = 0; m < state.minersHired; m++) {
+        const bob = Math.sin(now * 0.008 + m) * 4;
+        ctx.fillStyle = "#f59e0b";
+        ctx.beginPath(); ctx.arc(shaftX + 24 + m * 36, surfY + shaftH - 26 + bob, 9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    // =========================================================================
+    // 4. BUCLE PRINCIPAL Y HUD
+    // =========================================================================
+    let lastFrameTime = performance.now();
+    let hudSyncAccumulator = 0;
+
+    function updateHUD() {
+      const m = getOperationalMetrics();
+      document.getElementById("hud-active-level").textContent = `Nv. ${state.activeLevel}`;
+      document.getElementById("hud-ingot-weight").textContent = `${m.parcelSpec.grams}g`;
+      document.getElementById("hud-ingot-val").textContent = `$${(m.parcelSpec.grams / GRAMS_PER_USDT).toFixed(2)}`;
+      document.getElementById("hud-gold-grams").textContent = state.goldGramsVault.toFixed(0);
+      document.getElementById("hud-gold-usdt").textContent = (state.goldGramsVault / GRAMS_PER_USDT).toFixed(2);
+      document.getElementById("hud-usdt-balance").textContent = state.usdtBalance.toFixed(2);
+      document.getElementById("hud-bucket-load").textContent = `${state.bucketCurrentGrams}g / ${m.buckSpec.capacityGrams}g`;
+      document.getElementById("hud-miners-count").textContent = `${state.minersHired}/6`;
+      document.getElementById("hud-parcel-stock").textContent = `${m.parcelData.remainingIngots}/${m.parcelSpec.maxIngots}`;
+      document.getElementById("cycle-progress-bar").style.width = `${Math.min(100, Math.round(state.cycleProgress * 100))}%`;
+      document.getElementById("cycle-timer-label").textContent = m.isPaused ? "PAUSADO" : formatSeconds((1 - state.cycleProgress) * m.effectiveSeconds);
+
+      const phaseEl = document.getElementById("cycle-phase-label");
+      const badgeEl = document.getElementById("hud-status-badge");
+      if (m.isPaused) {
+        phaseEl.textContent = "Operación pausada";
+        badgeEl.textContent = "DETENIDO";
+        badgeEl.className = "text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/40";
+      } else if (state.cycleProgress >= 0.72) {
+        phaseEl.textContent = `Malacate izando (${m.parcelSpec.grams}g)...`;
+        badgeEl.textContent = "IZAJE";
+        badgeEl.className = "text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40";
+      } else {
+        phaseEl.textContent = `Excavando Nivel ${state.activeLevel} (${m.parcelSpec.name})...`;
+        badgeEl.textContent = m.bottleneckMsg ? "CUELLO BOTELLA" : "OPERATIVO";
+        badgeEl.className = m.bottleneckMsg
+          ? "text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300 border border-orange-500/40"
+          : "text-[10px] font-mono-tech px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
+      }
+
+      const adv = document.getElementById("advisor-banner");
+      if (m.bottleneckMsg) { adv.classList.remove("hidden"); document.getElementById("advisor-text").textContent = m.bottleneckMsg; }
+      else { adv.classList.add("hidden"); }
+
+      updateDiegeticDisplays();
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.1, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+      const tSec = now * 0.001;
+      const metrics = getOperationalMetrics();
+
+      if (!metrics.isPaused) {
+        const step = (rawDt * boostMultiplier) / metrics.effectiveSeconds;
+        state.cycleProgress += step;
+        const drain = step * 1.4;
+        state.equipment.pickaxe.wear = Math.max(0, state.equipment.pickaxe.wear - drain);
+        state.equipment.bucket.wear  = Math.max(0, state.equipment.bucket.wear  - drain * 0.7);
+        state.equipment.rope.wear    = Math.max(0, state.equipment.rope.wear    - drain * 0.85);
+        state.equipment.winch.wear   = Math.max(0, state.equipment.winch.wear   - drain * 0.75);
+
+        if (state.cycleProgress >= 1.0) {
+          state.cycleProgress = 0;
+          const grams = metrics.parcelSpec.grams;
+          state.goldGramsVault += grams;
+          state.bucketCurrentGrams = 0;
+          if (state.unlockedParcels[state.activeLevel]) {
+            state.unlockedParcels[state.activeLevel].remainingIngots = Math.max(0, state.unlockedParcels[state.activeLevel].remainingIngots - 1);
+          }
+          saveState();
+          showToast(`Lingote Extraído (${grams}g)`, `Depositado en báscula ($${(grams / GRAMS_PER_USDT).toFixed(2)} USDT).`, "success");
+        }
+      }
+
+      if (use2DFallback) {
+        draw2DFallback(now, metrics);
+      } else if (scene && camera && renderer) {
+        const levelFloorY = -2.2 - (state.activeLevel - 1) * 2.9 - 1.05;
+        let bucketY = levelFloorY + 0.55;
+        let drumSpinSpeed = 0;
+
+        if (state.cycleProgress < 0.72) {
+          const fill = state.cycleProgress / 0.72;
+          state.bucketCurrentGrams = Math.round(metrics.parcelSpec.grams * fill);
+          bucketGoldPile.visible = fill > 0.2;
+          bucketGoldPile.scale.setScalar(0.4 + fill * 0.65);
+        } else {
+          const hoistT = (state.cycleProgress - 0.72) / 0.28;
+          bucketY = THREE.MathUtils.lerp(levelFloorY + 0.55, 2.85, hoistT);
+          drumSpinSpeed = metrics.isPaused ? 0 : 2.8 * (boostMultiplier > 1 ? 2.4 : 1);
+          bucketGoldPile.visible = true;
+          bucketGoldPile.scale.setScalar(1.05);
+          state.bucketCurrentGrams = metrics.parcelSpec.grams;
+        }
+
+        bucketGroup.position.set(0, bucketY, 0);
+        const cableLen = Math.max(0.2, 4.75 - (bucketY + 0.55));
+        cableMesh.scale.set(1, cableLen, 1);
+        cableMesh.position.set(0, bucketY + 0.55 + cableLen / 2, 0);
+
+        if (drumSpinSpeed > 0) {
+          winchDrum.rotation.z -= drumSpinSpeed * rawDt;
+          winchGear1.rotation.y -= drumSpinSpeed * rawDt;
+          winchGear2.rotation.y += drumSpinSpeed * 1.8 * rawDt;
+          if (pulleyWheel) pulleyWheel.rotation.z -= drumSpinSpeed * 1.4 * rawDt;
+        }
         if (ventFanBlades) ventFanBlades.rotation.x += rawDt * 3.6;
         if (cloudGroup) cloudGroup.position.x = Math.sin(now * 0.00008) * 10;
-        floatingIslands.forEach(isl => {
-          isl.group.position.y = isl.baseY + Math.sin(tSec * 0.75 + isl.phase) * 1.4;
-          isl.gem.rotation.y += rawDt * 0.9;
+
+        skyIslands.forEach(isl => {
+          isl.group.position.y = isl.baseY + Math.sin(tSec * isl.speed + isl.phase) * 1.35;
+          isl.group.rotation.y += rawDt * 0.08;
+          if (isl.crystal) isl.crystal.rotation.y -= rawDt * 1.4;
         });
-        flutteringFlags.forEach(fl => {
-          fl.mesh.rotation.y = Math.sin(tSec * 5.2 + fl.phase) * 0.35;
-          fl.mesh.position.x = fl.baseX + Math.sin(tSec * 5.2 + fl.phase) * 0.18;
+
+        beaconRings.forEach(r => {
+          const p = (tSec * 0.65 + r.phase) % 1;
+          const s = 0.6 + p * 2.2;
+          r.mesh.scale.set(s, s, s);
+          r.mesh.material.opacity = (1 - p) * 0.55;
         });
-        crystalMeshes.forEach((cr, idx) => { cr.rotation.y += rawDt * (0.8 + idx * 0.12); });
+
         oreCarts.forEach(c => { c.group.position.x = c.baseX + Math.sin(now * 0.0006 + c.phase) * 2.2; });
-        swingingLanterns.forEach(l => { l.pivot.rotation.z = Math.sin(now * 0.0022 + l.phase) * 0.08; });
+        swingingLanterns.forEach(l => {
+          l.pivot.rotation.z = Math.sin(now * 0.0022 + l.phase) * 0.08;
+          if (l.light) l.light.intensity = state.lanternBoostActive ? 1.65 : 0.45;
+        });
 
         minersGroup.forEach((m, idx) => {
           const active = idx < state.minersHired;
           m.root.visible = active;
           if (active) {
-            const stride = !metrics.isPaused && state.cycleProgress < 0.72 ? Math.sin(tSec * 7.5 + m.phaseOffset) : 0;
-            m.root.position.y = levelFloorY - 0.18 + Math.abs(stride) * 0.06;
-            m.armPivot.rotation.x = stride * 0.88 + 0.15;
-            if (m.legL && m.legR) { m.legL.rotation.x = stride * 0.35; m.legR.rotation.x = -stride * 0.35; }
-            if (m.lampCone) { m.lampCone.material.opacity = state.lanternBoostActive ? 0.30 : 0.16; }
+            m.root.position.y = levelFloorY - 0.18;
+            const working = !metrics.isPaused && state.cycleProgress < 0.72;
+            m.armPivot.rotation.x = working ? Math.sin(tSec * 7.5 + m.phaseOffset) * 0.85 : 0.15;
+            const stepSwing = working ? Math.sin(tSec * 4.5 + m.phaseOffset) * 0.16 : 0;
+            m.legL.rotation.x = stepSwing;
+            m.legR.rotation.x = -stepSwing;
           }
         });
-// ... existing code ...
-        if (!camState.isDragging) {
-          camState.desiredTheta += camState.velTheta;
-          camState.desiredPhi = Math.max(0.28, Math.min(1.62, camState.desiredPhi + camState.velPhi));
-          camState.velTheta *= 0.9; camState.velPhi *= 0.9;
+
+        const sparkArr = sparksParticles.geometry.attributes.position.array;
+        for (let i = 0; i < sparkArr.length / 3; i++) {
+          if (!metrics.isPaused && state.cycleProgress < 0.72) {
+            const p = (tSec * 2.2 + i * 0.37) % 1;
+            const side = i % 2 === 0 ? -2.2 : 2.2;
+            sparkArr[i * 3] = side + Math.sin(i * 7 + p * 6) * 0.55 * p;
+            sparkArr[i * 3 + 1] = levelFloorY + 0.7 + p * 0.9 - p * p * 1.1;
+            sparkArr[i * 3 + 2] = Math.cos(i * 5) * 0.6 * p;
+          } else {
+            sparkArr[i * 3 + 1] = -999;
+          }
         }
-        camState.theta = THREE.MathUtils.lerp(camState.theta, camState.desiredTheta, 0.09);
-        camState.phi = THREE.MathUtils.lerp(camState.phi, camState.desiredPhi, 0.09);
-        camState.radius = THREE.MathUtils.lerp(camState.radius, camState.desiredRadius, 0.09);
-        camState.target.lerp(camState.desiredTarget, 0.09);
-// ... existing code ...
+        sparksParticles.geometry.attributes.position.needsUpdate = true;
+
+        const dustArr = dustParticles.geometry.attributes.position.array;
+        for (let i = 0; i < dustArr.length / 3; i++) {
+          dustArr[i * 3 + 1] += rawDt * 0.18;
+          if (dustArr[i * 3 + 1] > 7) dustArr[i * 3 + 1] = -26;
+        }
+        dustParticles.geometry.attributes.position.needsUpdate = true;
+
+        const glintArr = goldGlintParticles.geometry.attributes.position.array;
+        for (let i = 0; i < glintArr.length / 3; i++) {
+          glintArr[i * 3 + 1] += rawDt * 0.35;
+          if (glintArr[i * 3 + 1] > 8) glintArr[i * 3 + 1] = -28;
+        }
+        goldGlintParticles.geometry.attributes.position.needsUpdate = true;
+
+        camState.theta = THREE.MathUtils.lerp(camState.theta, camState.desiredTheta, 0.08);
+        camState.phi = THREE.MathUtils.lerp(camState.phi, camState.desiredPhi, 0.08);
+        camState.radius = THREE.MathUtils.lerp(camState.radius, camState.desiredRadius, 0.08);
+        camState.target.lerp(camState.desiredTarget, 0.08);
+
+        camera.position.x = camState.target.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta);
+        camera.position.y = camState.target.y + camState.radius * Math.cos(camState.phi);
+        camera.position.z = camState.target.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta);
+        camera.lookAt(camState.target);
+        renderer.render(scene, camera);
+      }
+
+      hudSyncAccumulator += rawDt;
+      if (hudSyncAccumulator >= 0.25) { hudSyncAccumulator = 0; updateHUD(); }
+    }
+
+    // =========================================================================
+    // 5. PANELES OPERATIVOS Y ACCIONES
+    // =========================================================================
+    function openDrawer(tab) {
+      currentDrawerTab = tab;
+      const drawer = document.getElementById("operational-drawer");
+      drawer.classList.remove("hidden"); drawer.classList.add("flex");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("bg-amber-500/20", b.dataset.tab === tab));
+      renderDrawerContent(tab);
+    }
+    function closeDrawer() {
+      currentDrawerTab = null;
+      const drawer = document.getElementById("operational-drawer");
+      drawer.classList.add("hidden"); drawer.classList.remove("flex");
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("bg-amber-500/20"));
+    }
+
+    function renderDrawerContent(tab) {
+      const titleEl = document.getElementById("drawer-title");
+      const subEl = document.getElementById("drawer-subtitle");
+      const iconEl = document.getElementById("drawer-icon");
+      const bodyEl = document.getElementById("drawer-body");
+
+      if (tab === "parcels") {
+        iconEl.innerHTML = '<i class="fa-solid fa-layer-group"></i>';
+        titleEl.textContent = "Concesiones de Mina (Niveles 1 al 10)";
+        subEl.textContent = "Precios desde $0.05 a $10.00 USDT · Tasa fija: 100g = $1.00 USDT.";
+        bodyEl.innerHTML = `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${PARCEL_LEVELS.map(lvl => {
+          const u = state.unlockedParcels[lvl.level];
+          const cur = state.activeLevel === lvl.level;
+          const btn = u && u.remainingIngots > 0
+            ? (cur ? `<span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold">Activo</span>`
+                   : `<button onclick="selectActiveParcel(${lvl.level})" class="px-3 py-1.5 rounded-xl bg-amber-500 text-gray-950 text-xs font-extrabold">Mover Aquí</button>`)
+            : `<button onclick="buyParcel(${lvl.level})" class="px-3 py-1.5 rounded-xl bg-emerald-500 text-gray-950 text-xs font-extrabold">${u ? 'Recomprar' : 'Comprar'} ($${lvl.cost.toFixed(2)})</button>`;
+          return `<div class="hud-card rounded-2xl p-3.5 flex flex-col gap-2 ${cur ? 'border-amber-400/70' : ''}">
+            <div class="flex justify-between items-start"><div><span class="text-xs font-mono-tech text-amber-300 font-bold">NV.${lvl.level}</span> <strong class="text-sm text-white">${lvl.name}</strong><div class="text-[11px] text-gray-400">${lvl.grams}g ($${(lvl.grams/100).toFixed(2)}) · Cupo ${lvl.maxIngots}</div></div>${btn}</div>
+          </div>`;
+        }).join("")}</div>`;
       } else if (tab === "equipment") {
         iconEl.innerHTML = '<i class="fa-solid fa-wrench"></i>';
         titleEl.textContent = "Maquinaria y Mantenimiento (Nv. 1–5)";
-        subEl.textContent = "Repara desgaste, activa lámparas de apoyo o mejora velocidad y arrastre.";
-        const totalRepairCost = Number(Object.values(EQUIPMENT_SPECS).reduce((sum, eq) => {
+        subEl.textContent = "Repara desgaste o mejora velocidad, capacidad y arrastre.";
+        bodyEl.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 hud-card rounded-2xl p-3">
+            <button onclick="repairAllEquipment()" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-gray-950 text-xs font-extrabold">Reparar Todo el Equipo</button>
+            <button onclick="toggleLanternBoost()" class="px-3.5 py-2 rounded-xl ${state.lanternBoostActive ? 'bg-amber-500 text-gray-950' : 'bg-white/10 text-gray-200'} text-xs font-extrabold">
+              Faroles: ${state.lanternBoostActive ? 'Activos (+8%)' : 'Apagados (-8%)'}
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${Object.values(EQUIPMENT_SPECS).map(eq => {
           const cs = state.equipment[eq.key];
           const ct = eq.tiers[cs.level - 1];
-          return sum + Math.max(0.02, ct.cost * 0.15 * ((100 - cs.wear) / 100));
-        }, 0).toFixed(2));
-        bodyEl.innerHTML = `<div class="flex flex-wrap gap-2 justify-between items-center hud-card rounded-2xl p-3">
-          <button onclick="repairAllEquipment(${totalRepairCost})" class="px-3.5 py-2 rounded-xl bg-emerald-500 text-gray-950 text-xs font-extrabold">Reparar Todo ($${totalRepairCost.toFixed(2)})</button>
-          <button onclick="toggleLanternBoost()" class="px-3.5 py-2 rounded-xl text-xs font-extrabold ${state.lanternBoostActive ? 'bg-amber-400 text-gray-950' : 'bg-white/10 text-amber-300'}">${state.lanternBoostActive ? 'Focos Apoyo: ACTIVO (+18%)' : 'Activar Focos Apoyo (+18%)'}</button>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">${Object.values(EQUIPMENT_SPECS).map(eq => {
-// ... existing code ...
+          const nt = eq.tiers[cs.level] || null;
+          const wear = Math.round(cs.wear);
+          const rep = Math.max(0.02, Number((ct.cost * 0.15 * ((100 - wear) / 100)).toFixed(2)));
+          return `<div class="hud-card rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between"><strong class="text-sm text-white"><i class="fa-solid ${eq.icon} text-amber-400 mr-1.5"></i>${eq.title}</strong><span class="text-xs font-mono-tech text-amber-300">Nv.${cs.level}/5</span></div>
+            <div class="text-[11px] text-gray-400">${ct.name} · ${ct.detail}</div>
+            <div class="w-full h-2 bg-gray-900 rounded-full overflow-hidden"><div class="h-full ${wear < 25 ? 'bg-red-500' : 'bg-emerald-400'}" style="width:${wear}%"></div></div>
+            <div class="flex gap-2">
+              <button onclick="repairEquipment('${eq.key}', ${rep})" ${wear >= 99 ? 'disabled' : ''} class="flex-1 py-2 rounded-xl text-xs font-bold bg-white/10 disabled:opacity-40">Reparar ($${rep.toFixed(2)})</button>
+              ${nt ? `<button onclick="upgradeEquipment('${eq.key}')" class="flex-1 py-2 rounded-xl text-xs font-extrabold bg-amber-500 text-gray-950">Mejorar ($${nt.cost.toFixed(2)})</button>` : `<span class="flex-1 text-center py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300">Máximo</span>`}
+            </div>
+          </div>`;
+        }).join("")}</div>`;
+      } else if (tab === "miners") {
+        iconEl.innerHTML = '<i class="fa-solid fa-users-gear"></i>';
+        titleEl.textContent = "Cuadrilla de Mineros (Hasta 6)";
+        subEl.textContent = "Trabajo automático con reducción de tiempo por operario.";
+        bodyEl.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${MINER_COSTS.map((cost, idx) => {
+          const num = idx + 1, hired = num <= state.minersHired, next = num === state.minersHired + 1;
+          return `<div class="hud-card rounded-2xl p-4 flex flex-col justify-between gap-3">
+            <div><div class="text-xs font-mono-tech text-amber-400 font-bold">OPERARIO #${num}</div><div class="text-sm font-bold text-white mt-1">+${Math.round((MINER_SPEED_BONUS[idx]-1)*100)}% velocidad</div></div>
+            ${hired ? `<div class="py-2 text-center rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-bold">En Turno</div>`
+              : next ? `<button onclick="hireMiner(${num})" class="py-2 rounded-xl bg-amber-500 text-gray-950 text-xs font-extrabold">Contratar ($${cost.toFixed(2)})</button>`
+              : `<div class="py-2 text-center rounded-xl bg-white/5 text-gray-500 text-xs">Bloqueado</div>`}
+          </div>`;
+        }).join("")}</div>`;
+      } else if (tab === "market") {
+        iconEl.innerHTML = '<i class="fa-solid fa-scale-balanced"></i>';
+        titleEl.textContent = "Fundición y Conversión USDT";
+        subEl.textContent = "Comisión de fundición: 5%.";
+        const gross = state.goldGramsVault / GRAMS_PER_USDT;
+        const net = Math.max(0, gross * (1 - CONVERSION_FEE_RATE));
+        bodyEl.innerHTML = `<div class="hud-card rounded-2xl p-5 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <div><div class="text-xs text-gray-400">Peso en Báscula</div><div class="text-3xl font-mono-tech font-extrabold text-amber-300">${state.goldGramsVault.toFixed(0)} g</div></div>
+          <div><div class="text-xs text-gray-400">Neto USDT (-5%)</div><div class="text-3xl font-mono-tech font-extrabold text-emerald-400">$${net.toFixed(2)}</div></div>
+          <button onclick="sellAllGold()" ${state.goldGramsVault <= 0 ? 'disabled' : ''} class="px-5 py-3 rounded-2xl bg-amber-500 text-gray-950 font-extrabold text-sm disabled:opacity-40">Convertir a USDT</button>
+        </div>`;
+      } else if (tab === "wallet") {
+        iconEl.innerHTML = '<i class="fa-solid fa-shield-halved text-emerald-400"></i>';
+        titleEl.textContent = "Bóveda USDT · Depósitos por Hash y Retiros";
+        subEl.textContent = "Validación manual de comprobantes TXID/Hash.";
+        const addr = PLATFORM_WALLETS[state.selectedNetwork];
+        bodyEl.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="hud-card rounded-2xl p-4 space-y-3">
-            <strong class="text-sm text-white">Retiro USDT (Mín. $2.00 · 3% red)</strong>
+            <div class="flex justify-between items-center"><strong class="text-sm text-white">Depósito Manual</strong>
+              <div class="flex gap-1">
+                <button onclick="switchWalletNetwork('BEP20')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${state.selectedNetwork==='BEP20'?'bg-amber-500 text-gray-950':'bg-white/10'}">BEP20</button>
+                <button onclick="switchWalletNetwork('TRC20')" class="px-2.5 py-1 rounded-lg text-xs font-bold ${state.selectedNetwork==='TRC20'?'bg-emerald-500 text-gray-950':'bg-white/10'}">TRC20</button>
+              </div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-black/45 flex items-center justify-between gap-2">
+              <code class="text-[11px] font-mono-tech text-emerald-300 break-all">${addr}</code>
+              <button onclick="copyWalletAddress()" class="px-2.5 py-1.5 rounded-lg bg-white/10 text-xs font-bold"><i class="fa-regular fa-copy"></i></button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <input id="input-deposit-amount" type="number" step="0.5" value="5.00" class="px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs font-mono-tech" />
+              <input id="input-deposit-hash" type="text" placeholder="TXID / Hash" class="col-span-2 px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs font-mono-tech" />
+            </div>
+            <button onclick="submitDepositHash()" class="w-full py-2.5 rounded-xl bg-emerald-500 text-gray-950 font-extrabold text-xs">Registrar Hash</button>
+            <div class="space-y-1.5 max-h-36 overflow-y-auto">${state.deposits.map(d => `
+              <div class="p-2 rounded-xl bg-black/40 flex justify-between items-center text-[11px]">
+                <span class="font-mono-tech truncate">$${d.amount.toFixed(2)} · ${d.hash}</span>
+                ${d.status === "Pendiente de revisión" ? `<button onclick="approveDepositHash('${d.id}')" class="px-2 py-1 rounded-lg bg-amber-500 text-gray-950 font-extrabold text-[10px] shrink-0">Validar Hash</button>` : `<span class="text-emerald-300 font-bold shrink-0">${d.status}</span>`}
+              </div>`).join("")}</div>
+          </div>
+          <div class="hud-card rounded-2xl p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <strong class="text-sm text-white">Retiro USDT (Mín. $2.00 · 3% red)</strong>
+              <button onclick="exportAuditJSON()" class="px-2.5 py-1 rounded-lg bg-white/10 text-[10px] font-bold text-amber-300">Exportar Auditoría</button>
+            </div>
             <div class="grid grid-cols-3 gap-2">
               <input id="input-withdraw-amount" type="number" step="0.5" placeholder="Monto" class="px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs font-mono-tech" />
               <input id="input-withdraw-wallet" type="text" placeholder="Wallet destino" class="col-span-2 px-3 py-2 rounded-xl bg-black/50 border border-white/15 text-xs font-mono-tech" />
             </div>
             <button onclick="requestWithdrawal()" class="w-full py-2.5 rounded-xl bg-amber-500 text-gray-950 font-extrabold text-xs">Solicitar Retiro</button>
-            <div class="flex gap-2">
-              <button onclick="exportLedger('json')" class="flex-1 py-1.5 rounded-lg bg-white/10 text-[11px] font-bold">Exportar JSON</button>
-              <button onclick="exportLedger('csv')" class="flex-1 py-1.5 rounded-lg bg-white/10 text-[11px] font-bold">Exportar CSV</button>
-            </div>
             <div class="space-y-1 max-h-40 overflow-y-auto text-[11px]">${state.ledger.map(l => `<div class="flex justify-between py-1 border-b border-white/5"><span class="text-gray-300">[${l.type}] ${l.desc}</span><span class="font-mono-tech ${l.positive?'text-emerald-400':'text-amber-300'}">${l.amount}</span></div>`).join("")}</div>
           </div>
         </div>`;
       }
     }
-// ... existing code ...
+
+    function addLedgerEntry(type, desc, amount, positive) {
+      const now = new Date();
+      state.ledger.unshift({ type, desc, amount, positive, time: `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}` });
+    }
+    function buyParcel(level) {
+      const lvl = PARCEL_LEVELS[level - 1];
+      if (state.usdtBalance < lvl.cost) return showToast("Saldo Insuficiente", `Requiere $${lvl.cost.toFixed(2)} USDT.`, "warning");
+      state.usdtBalance = Number((state.usdtBalance - lvl.cost).toFixed(2));
+      state.unlockedParcels[level] = { remainingIngots: lvl.maxIngots, totalExtracted: 0 };
+      state.activeLevel = level; state.cycleProgress = 0;
+      addLedgerEntry("Parcela", `Nivel ${level} (${lvl.name})`, `-$${lvl.cost.toFixed(2)} USDT`, false);
+      saveState(); updateHUD(); setCameraPreset("shaft"); renderDrawerContent("parcels");
+    }
+    function selectActiveParcel(level) { state.activeLevel = level; state.cycleProgress = 0; saveState(); updateHUD(); setCameraPreset("shaft"); renderDrawerContent("parcels"); }
+    function upgradeEquipment(key) {
+      const spec = EQUIPMENT_SPECS[key], nextTier = spec.tiers[state.equipment[key].level];
+      if (!nextTier || state.usdtBalance < nextTier.cost) return showToast("Saldo Insuficiente", "Fondos insuficientes.", "warning");
+      state.usdtBalance = Number((state.usdtBalance - nextTier.cost).toFixed(2));
+      state.equipment[key].level = nextTier.lv; state.equipment[key].wear = 100;
+      addLedgerEntry("Mejora", `${spec.title} Nv.${nextTier.lv}`, `-$${nextTier.cost.toFixed(2)} USDT`, false);
+      saveState(); updateHUD(); renderDrawerContent("equipment");
+    }
     function repairEquipment(key, cost) {
       if (state.usdtBalance < cost) return showToast("Saldo Insuficiente", "Fondos insuficientes.", "warning");
       state.usdtBalance = Number((state.usdtBalance - cost).toFixed(2));
@@ -382,26 +1337,85 @@
       addLedgerEntry("Reparación", EQUIPMENT_SPECS[key].title, `-$${cost.toFixed(2)} USDT`, false);
       saveState(); updateHUD(); renderDrawerContent("equipment");
     }
-    function repairAllEquipment(totalCost) {
-      if (state.usdtBalance < totalCost) return showToast("Saldo Insuficiente", `Requiere $${totalCost.toFixed(2)} USDT.`, "warning");
-      state.usdtBalance = Number((state.usdtBalance - totalCost).toFixed(2));
+    function repairAllEquipment() {
+      let total = 0;
+      Object.values(EQUIPMENT_SPECS).forEach(eq => {
+        const cs = state.equipment[eq.key];
+        const ct = eq.tiers[cs.level - 1];
+        if (cs.wear < 99) total += Math.max(0.02, Number((ct.cost * 0.15 * ((100 - cs.wear) / 100)).toFixed(2)));
+      });
+      total = Number(total.toFixed(2));
+      if (total <= 0) return showToast("Equipo Óptimo", "No hay desgaste pendiente.", "info");
+      if (state.usdtBalance < total) return showToast("Saldo Insuficiente", `Requiere $${total.toFixed(2)} USDT.`, "warning");
+      state.usdtBalance = Number((state.usdtBalance - total).toFixed(2));
       Object.keys(state.equipment).forEach(k => { state.equipment[k].wear = 100; });
-      addLedgerEntry("Mantenimiento", "Reparación integral de equipo", `-$${totalCost.toFixed(2)} USDT`, false);
+      addLedgerEntry("Reparación", "Mantenimiento general de equipo", `-$${total.toFixed(2)} USDT`, false);
       saveState(); updateHUD(); renderDrawerContent("equipment");
     }
     function toggleLanternBoost() {
       state.lanternBoostActive = !state.lanternBoostActive;
       saveState(); updateHUD(); renderDrawerContent("equipment");
     }
-    function exportLedger(format) {
-      const content = format === "csv"
-        ? "Tipo,Descripcion,Monto,Hora\n" + state.ledger.map(l => `"${l.type}","${l.desc}","${l.amount}","${l.time}"`).join("\n")
-        : JSON.stringify(state.ledger, null, 2);
-      const blob = new Blob([content], { type: format === "csv" ? "text/csv" : "application/json" });
+    function hireMiner(num) {
+      const cost = MINER_COSTS[num - 1];
+      if (state.usdtBalance < cost) return showToast("Saldo Insuficiente", "Fondos insuficientes.", "warning");
+      state.usdtBalance = Number((state.usdtBalance - cost).toFixed(2));
+      state.minersHired = num;
+      addLedgerEntry("Personal", `Operario #${num}`, `-$${cost.toFixed(2)} USDT`, false);
+      saveState(); updateHUD(); renderDrawerContent("miners");
+    }
+    function sellAllGold() {
+      if (state.goldGramsVault <= 0) return;
+      const net = Number(((state.goldGramsVault / GRAMS_PER_USDT) * (1 - CONVERSION_FEE_RATE)).toFixed(2));
+      addLedgerEntry("Fundición", `${state.goldGramsVault}g oro (-5%)`, `+$${net.toFixed(2)} USDT`, true);
+      state.goldGramsVault = 0; state.usdtBalance = Number((state.usdtBalance + net).toFixed(2));
+      saveState(); updateHUD(); renderDrawerContent("market");
+    }
+    function switchWalletNetwork(net) { state.selectedNetwork = net; saveState(); updateHUD(); renderDrawerContent("wallet"); }
+    function copyWalletAddress() {
+      const ta = document.createElement("textarea"); ta.value = PLATFORM_WALLETS[state.selectedNetwork];
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      showToast("Copiada", `Wallet ${state.selectedNetwork} copiada.`, "info");
+    }
+    function submitDepositHash() {
+      const amount = parseFloat(document.getElementById("input-deposit-amount").value);
+      const hash = document.getElementById("input-deposit-hash").value.trim();
+      if (isNaN(amount) || amount < 0.5 || hash.length < 12) return showToast("Datos Inválidos", "Revisa monto y TXID.", "warning");
+      if (state.deposits.some(d => d.hash.toLowerCase() === hash.toLowerCase())) return showToast("Hash Duplicado", "Ya registrado.", "warning");
+      state.deposits.unshift({ id: `DEP-${Math.floor(1000+Math.random()*9000)}`, network: state.selectedNetwork, amount, hash, status: "Pendiente de revisión", date: "Ahora" });
+      saveState(); renderDrawerContent("wallet");
+    }
+    function approveDepositHash(depId) {
+      const dep = state.deposits.find(d => d.id === depId);
+      if (!dep || dep.status === "Acreditado") return;
+      dep.status = "Acreditado"; state.usdtBalance = Number((state.usdtBalance + dep.amount).toFixed(2));
+      addLedgerEntry("Depósito", `Validado ${dep.id}`, `+$${dep.amount.toFixed(2)} USDT`, true);
+      saveState(); updateHUD(); renderDrawerContent("wallet");
+    }
+    function requestWithdrawal() {
+      const amount = parseFloat(document.getElementById("input-withdraw-amount").value);
+      const dest = document.getElementById("input-withdraw-wallet").value.trim();
+      if (isNaN(amount) || amount < MIN_WITHDRAW_USDT || amount > state.usdtBalance || dest.length < 12) return showToast("Error", "Verifica monto y billetera.", "warning");
+      const net = Number((amount * (1 - WITHDRAW_FEE_RATE)).toFixed(2));
+      state.usdtBalance = Number((state.usdtBalance - amount).toFixed(2));
+      addLedgerEntry("Retiro", `Neto $${net.toFixed(2)} a ${dest.slice(0,8)}...`, `-$${amount.toFixed(2)} USDT`, false);
+      saveState(); updateHUD(); renderDrawerContent("wallet");
+    }
+    function exportAuditJSON() {
+      const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), balanceUSDT: state.usdtBalance, goldGramsVault: state.goldGramsVault, deposits: state.deposits, ledger: state.ledger }, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = `aureus-ledger.${format}`;
-      a.click(); URL.revokeObjectURL(url);
-      showToast("Exportado", `Libro contable en ${format.toUpperCase()} listo.`, "success");
+      a.href = url; a.download = "aureus-deep-auditoria.json"; a.click();
+      URL.revokeObjectURL(url);
+      showToast("Auditoría Exportada", "Archivo JSON descargado.", "success");
     }
-// ... existing code ...
+
+    window.onload = function () {
+      onWindowResize();
+      init3DScene();
+      updateHUD();
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>
